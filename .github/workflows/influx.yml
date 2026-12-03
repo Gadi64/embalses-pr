@@ -1,5 +1,4 @@
 
-
 name: Exportar InfluxDB
 
 on:
@@ -10,17 +9,28 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: exportar-influxdb
+  cancel-in-progress: false
+
 jobs:
   exportar:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - run: pip install influxdb-client
+      - name: Instalar InfluxDB
+        run: pip install influxdb-client
 
       - name: Exportar mediciones
         run: python exportar_influx.py
@@ -39,20 +49,28 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add docs/data/sensor/ultrasonico.json
+
           if git diff --cached --quiet; then
             echo "No hay cambios nuevos para guardar."
           else
             git commit -m "Actualizar mediciones del sensor"
-            git push
+
+            git pull --rebase origin main
+
+            git push origin main
           fi
+
       - name: Verificar archivo JSON
         if: always()
         run: |
           echo "Verificando archivo de mediciones..."
           ls -la docs/data/sensor/ || true
+
           if [ -f docs/data/sensor/ultrasonico.json ]; then
             echo "El archivo ultrasonico.json existe."
           else
             echo "El archivo ultrasonico.json NO existe."
           fi
+
