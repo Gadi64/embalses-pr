@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aqualert · Embalses de Puerto Rico</title>
-<link rel="icon" href="logo.png">
+<link rel="icon" href="logo.png.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box}
@@ -37,7 +37,7 @@ summary{cursor:pointer}
 </head>
 <body>
 <header>
-  <img class="logo" src="logo.png" alt="Logo de Aqualert">
+  <img class="logo" src="logo.png.png" alt="Logo de Aqualert">
   <div>
     <h1>Aqualert</h1>
     <small style="display:block">Embalses de Puerto Rico</small>
@@ -316,4 +316,221 @@ fetch('data/predicciones.json?' + Date.now())
         document.createTextNode(
           `${e.i} ${e.t}` +
           (sitio.estado === 'ok'
-            ?
+            ? ` · ${sitio.nivel_actual} → ${sitio.nivel_predicho} ft`
+            : '')
+        )
+      );
+
+      elemento.onclick = () => {
+        elegir(sitio.id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      $('lista').appendChild(elemento);
+    });
+
+    if (D.sitios.length > 0) {
+      const hash = decodeURIComponent(location.hash.slice(1));
+      const idInicial = D.sitios.some(s => s.id === hash)
+        ? hash
+        : D.sitios[0].id;
+
+      elegir(idInicial);
+    }
+  })
+  .catch(error => {
+    $('act').textContent = 'No se pudieron cargar las predicciones.';
+    $('det').textContent =
+      'No fue posible cargar los datos de los embalses. Inténtalo más tarde.';
+    console.error('Error al cargar predicciones:', error);
+  });
+
+$('sel').onchange = () => elegir($('sel').value);
+
+$('gps').onclick = () => {
+  if (!navigator.geolocation) {
+    alert('Tu navegador no permite obtener la ubicación.');
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      if (D && D.sitios.length) {
+        elegir(cerca(
+          p.coords.latitude,
+          p.coords.longitude
+        ).id);
+      }
+    },
+    () => alert(
+      'No se pudo obtener tu ubicación. Elige un embalse en el mapa.'
+    )
+  );
+};
+
+/* Muestra los detalles y el gráfico del embalse seleccionado */
+async function elegir(id) {
+  if (!D || !map) return;
+
+  const sitio = D.sitios.find(x => x.id === id);
+  if (!sitio) return;
+
+  const e = estado(sitio);
+
+  actual = id;
+  mostrarAcerca(id);
+
+  $('sel').value = id;
+  location.hash = id;
+
+  map.flyTo([sitio.lat, sitio.lon], 10);
+
+  const tiempoInicial = sitio.hora_medicion
+    ? new Date(sitio.hora_medicion.replace(' ', 'T'))
+    : null;
+
+  const tiempoObjetivo = sitio.hora_objetivo
+    ? new Date(sitio.hora_objetivo.replace(' ', 'T'))
+    : null;
+
+  const horas = tiempoInicial && tiempoObjetivo
+    ? Math.max(
+        1,
+        Math.round(
+          (tiempoObjetivo - tiempoInicial) / 3600000
+        )
+      )
+    : 0;
+
+  if (sitio.estado !== 'ok') {
+    $('det').innerHTML = `
+      <div class="estado">${sitio.nombre}</div>
+      <p class="sub">
+        Este sitio no tiene datos recientes o aún no tiene
+        un modelo entrenado.
+      </p>`;
+  } else {
+    $('det').innerHTML = `
+      <div class="estado" style="color:${COL[e.k]}">
+        ${e.i} ${e.t}
+      </div>
+      <div class="sub">${sitio.nombre}</div>
+      <div class="nums">
+        <div>Ahora
+          <b>${sitio.nivel_actual} ft</b>
+        </div>
+        <div>En ${horas} horas
+          <b>${sitio.nivel_predicho} ft</b>
+        </div>
+        <div>Margen típico
+          <b>±${sitio.error_tipico}</b>
+        </div>
+      </div>
+      <p class="sub">
+        Última medición: ${sitio.hora_medicion || 'No disponible'}.
+        Se considera “estable” si el cambio previsto es menor
+        que el margen de error del modelo.
+      </p>`;
+  }
+
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+
+  if (sitio.estado !== 'ok') return;
+
+  try {
+    const respuesta = await fetch(
+      `data/historial/${encodeURIComponent(id)}.json?${Date.now()}`
+    );
+
+    if (!respuesta.ok) {
+      throw new Error('No se pudo cargar el historial');
+    }
+
+    const historial = await respuesta.json();
+    const hs = historial.slice(-(horas + 1));
+
+    const futuro = tiempoInicial
+      ? Array.from(
+          { length: horas },
+          (_, i) => new Date(
+            tiempoInicial.getTime() + (i + 1) * 3600000
+          )
+        )
+      : [];
+
+    const formatoHora = fecha =>
+      String(fecha.getMonth() + 1).padStart(2, '0') + '-' +
+      String(fecha.getDate()).padStart(2, '0') + 'T' +
+      String(fecha.getHours()).padStart(2, '0') + ':00';
+
+    const etiquetas = [
+      ...hs.map(x => x.t.replace(' ', 'T').slice(5, 16)),
+      ...futuro.map(formatoHora)
+    ];
+
+    const reales = [
+      ...hs.map(x => x.nivel),
+      ...Array(horas).fill(null)
+    ];
+
+    const nivelInicial = hs.length
+      ? hs[hs.length - 1].nivel
+      : sitio.nivel_actual;
+
+    const prediccion = [
+      ...Array(Math.max(hs.length - 1, 0)).fill(null),
+      nivelInicial,
+      ...futuro.map((_, i) =>
+        +(
+          nivelInicial +
+          (sitio.nivel_predicho - nivelInicial) *
+          (i + 1) / Math.max(horas, 1)
+        ).toFixed(2)
+      )
+    ];
+
+    chart = new Chart($('g'), {
+      type: 'line',
+      data: {
+        labels: etiquetas,
+        datasets: [
+          {
+            label: `Medido (últimas ${horas} h)`,
+            data: reales,
+            borderColor: '#1f77b4',
+            pointRadius: 0
+          },
+          {
+            label: `Predicción +${horas} h`,
+            data: prediccion,
+            borderColor: '#2ca02c',
+            borderDash: [6, 4],
+            pointRadius: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            title: {
+              display: true,
+              text: 'Nivel (pies)'
+            }
+          },
+          x: {
+            ticks: { maxTicksLimit: 8 }
+          }
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Error al cargar el historial:', error);
+  }
+}
+</script>
+</body>
+</html>
