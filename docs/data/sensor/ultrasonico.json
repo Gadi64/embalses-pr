@@ -4,7 +4,7 @@
     "embalse": "Lago Dagüey",
     "usgs_site": "50146073",
     "hora": "2026-12-03T18:00:00+00:00",
-    "distancia_cm": 18.37,
+    "distancia_cm": 18.51,
     "elevacion_ft": null
   },
   {
@@ -13,6 +13,38 @@
     "usgs_site": "50146073",
     "hora": "2026-12-03T19:00:00+00:00",
     "distancia_cm": 38.02,
+    "elevacion_ft": null
+  },
+  {
+    "embalse_id": "lago_daguey",
+    "embalse": "Lago Dagüey",
+    "usgs_site": "50146073",
+    "hora": "2026-12-05T14:00:00+00:00",
+    "distancia_cm": 118.73,
+    "elevacion_ft": null
+  },
+  {
+    "embalse_id": "lago_daguey",
+    "embalse": "Lago Dagüey",
+    "usgs_site": "50146073",
+    "hora": "2026-12-05T15:00:00+00:00",
+    "distancia_cm": 43.6,
+    "elevacion_ft": null
+  },
+  {
+    "embalse_id": "lago_daguey",
+    "embalse": "Lago Dagüey",
+    "usgs_site": "50146073",
+    "hora": "2026-12-05T16:00:00+00:00",
+    "distancia_cm": 44.13,
+    "elevacion_ft": null
+  },
+  {
+    "embalse_id": "lago_daguey",
+    "embalse": "Lago Dagüey",
+    "usgs_site": "50146073",
+    "hora": "2026-12-05T17:00:00+00:00",
+    "distancia_cm": 66.91,
     "elevacion_ft": null
   }
 ]
