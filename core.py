@@ -194,3 +194,7 @@ def historial(clave, horas=48):
     h = (u[u["datetime"] > ahora() - pd.Timedelta(hours=horas)]
          .set_index("datetime")["gage_height"].resample("1h").mean().dropna())
     return [{"t": str(t), "nivel": round(v, 2)} for t, v in h.items()]
+# --- USGS: API nueva (waterservices se apaga el 22-feb-2027) ---
+from usgs_nuevo import descargar_usgs
+# --- Modelo con validacion cronologica ---
+from modelo_nuevo import entrenar, predecir
